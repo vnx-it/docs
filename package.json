@@ -1,0 +1,12 @@
+{
+  "name": "vanex-api-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Swagger UI for the Vanex Developer API",
+  "scripts": {
+    "start": "npx http-server -p 8080 -c-1 ."
+  },
+  "dependencies": {
+    "swagger-ui-dist": "^5.29.3"
+  }
+}

@@ -1,0 +1,1302 @@
+openapi: 3.0.3
+info:
+  title: Vanex Developer API
+  version: "1.0.0"
+  description: |
+    Official developer API reference for integrating custom applications
+    (Laravel, Node.js, Shopify, custom PHP, etc.) with the **Vanex Client Portal**.
+
+    ## Authentication
+    This API uses **HTTP Bearer token** authentication. Obtain an access token from
+    `POST /authenticate`, then send it on every request:
+
+    ```http
+    Accept: application/json
+    Authorization: Bearer <access_token>
+    ```
+
+servers:
+  - url: https://app.vanex.ly/api/v1
+    description: Production
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Authentication
+    description: Obtain an access token
+  - name: Local Shipments
+    description: Create and track standalone local shipments
+  - name: Geography
+    description: Cities, sub-cities, and shipping prices
+  - name: International Shipments
+    description: International forwarding addresses, packages, wallet, and rates
+  - name: Safe Storage
+    description: Warehouse stock, product catalog, inbound/outbound orders, and lookups
+  - name: Pickups
+    description: Courier pickup (collect) requests
+
+paths:
+  # ============================================================
+  # AUTHENTICATION
+  # ============================================================
+  /authenticate:
+    post:
+      tags: [Authentication]
+      summary: User Login (Authenticate)
+      description: Obtain an access token using client credentials.
+      operationId: authenticate
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  example: "developer@example.com"
+                password:
+                  type: string
+                  format: password
+                  example: "YOUR_PASSWORD"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: "تم تسجيل الدخول"
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                        example: "394752|ZsRfMH8wbycacvASQ5WHXdBWxk7qvuPxQlCmxkJl"
+                      token_type:
+                        type: string
+                        example: "Bearer"
+                      user:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            example: 14437
+                          name:
+                            type: string
+                            example: "John Doe"
+                          email:
+                            type: string
+                            example: "developer@example.com"
+                          company:
+                            type: integer
+                            example: 99999
+              example:
+                status_code: 200
+                message: "تم تسجيل الدخول"
+                data:
+                  access_token: "394752|ZsRfMH8wbycacvASQ5WHXdBWxk7qvuPxQlCmxkJl"
+                  token_type: "Bearer"
+                  user:
+                    id: 14437
+                    name: "John Doe"
+                    email: "developer@example.com"
+                    company: 99999
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  # ============================================================
+  # LOCAL SHIPMENTS
+  # ============================================================
+  /customer/package:
+    post:
+      tags: [Local Shipments]
+      summary: Create Shipment
+      description: |
+        Create a shipment. The `packageDetailsType` field selects the mode:
+
+        - **`1` — Custom / Normal shipment**: packaging and inventory managed at your own
+          premises. `products` is an empty array `[]`.
+        - **`2` — Safe Storage dispatch**: ship items already stored in a Vanex warehouse.
+          `products` is a JSON-encoded array string of the stored items.
+
+        The same endpoint also binds an **international forwarding package** to local delivery
+        by including `international_package_code`.
+      operationId: createPackage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePackageRequest"
+            examples:
+              custom_shipment:
+                summary: Custom / Normal shipment (packageDetailsType=1)
+                value:
+                  reciever: "John Doe"
+                  phone: "0912345678"
+                  phone_b: "0921234567"
+                  city: 42
+                  address_child: 1139
+                  address: "Airport Road, Tripoli"
+                  packageDetailsType: 1
+                  qty: 2
+                  price: 120.00
+                  total_amount: 120.00
+                  description: "2x Blue Shirts"
+                  sticker_notes: "Call before delivery"
+                  width: "35"
+                  leangh: "35"
+                  height: "35"
+                  insurance: false
+                  breakable: false
+                  payment_methode: "cash"
+                  paid_by: "customer"
+                  commission_by: "customer"
+                  extra_size_by: "customer"
+                  is_online_payable: 0
+                  online_payment_by: "customer"
+                  inspection_allowed: 1
+                  measuring_is_allowed: 0
+                  heat_intolerance: 0
+                  casing: 0
+                  partial_delivery: 0
+                  products: []
+              safe_storage_dispatch:
+                summary: Dispatch from Safe Storage (packageDetailsType=2)
+                value:
+                  reciever: "John Doe"
+                  phone: "0912345678"
+                  phone_b: "0921234567"
+                  city: 42
+                  address_child: 1139
+                  address: "Airport Road, Tripoli"
+                  packageDetailsType: 2
+                  qty: 3
+                  price: 30.00
+                  description: "صنف تجربة عدد 3"
+                  sticker_notes: "Fragile items"
+                  width: "35"
+                  leangh: "35"
+                  height: "35"
+                  insurance: false
+                  breakable: true
+                  payment_methode: "cash"
+                  paid_by: "customer"
+                  commission_by: "customer"
+                  extra_size_by: "customer"
+                  products: '[{"id":5641,"qty":3,"unit_price":"10.00"}]'
+              international_binding:
+                summary: Bind international package to local delivery
+                value:
+                  reciever: "John Doe"
+                  phone: "0912345678"
+                  address: "Airport Road, Tripoli"
+                  packageDetailsType: 1
+                  qty: 1
+                  price: 0
+                  description: "Clothes forwarded from Turkey"
+                  width: "35"
+                  leangh: "35"
+                  height: "35"
+                  paid_by: "customer"
+                  commission_by: "customer"
+                  extra_size_by: "customer"
+                  partial_delivery: false
+                  international_package_code: "TR-1234567"
+      responses:
+        "201":
+          description: Shipment created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status_code:
+                    type: integer
+                    example: 201
+                  message:
+                    type: string
+                    example: "تم إضافة طلب تجميع جديد."
+                  id:
+                    type: integer
+                    example: 84612
+                  errors:
+                    type: boolean
+                    example: false
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/package/{waybill_code}:
+    get:
+      tags: [Local Shipments]
+      summary: Track Package (Get Details)
+      description: |
+        Retrieve the full details of a local shipment using its waybill code.
+        The waybill code is returned as `id` in the `POST /customer/package` response
+        and is printed on the shipping label. Use this to check the current status,
+        recipient info, and delivery data for any shipment.
+      operationId: getPackageByCode
+      parameters:
+        - $ref: "#/components/parameters/WaybillCode"
+      responses:
+        "200":
+          description: Package details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/package/{waybill_code}/logs:
+    get:
+      tags: [Local Shipments]
+      summary: Get Tracking Logs
+      description: |
+        Retrieve the full chronological tracking history for a shipment by its waybill code.
+        Each log entry represents a status change event (e.g. picked up, in transit, out for delivery,
+        delivered). Use this to build a tracking timeline for your customers.
+      operationId: getPackageLogs
+      parameters:
+        - $ref: "#/components/parameters/WaybillCode"
+      responses:
+        "200":
+          description: Tracking logs retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ============================================================
+  # GEOGRAPHY
+  # ============================================================
+  /city/all:
+    get:
+      tags: [Geography]
+      summary: List Cities, Sub-Cities & Shipping Prices
+      description: |
+        Retrieve all delivery cities, their sub-cities (locations/neighborhoods),
+        and the respective shipping prices.
+      operationId: getCities
+      responses:
+        "200":
+          description: Cities retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status_code:
+                    type: integer
+                    example: 200
+                  message:
+                    type: string
+                    example: "قائمة أسماء المدن"
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/City"
+              example:
+                status_code: 200
+                message: "قائمة أسماء المدن"
+                data:
+                  - id: 1
+                    name: "طرابلس"
+                    price: 15
+                    branch: 1
+                    code: "TIP"
+                    locations:
+                      - id: 70
+                        name: "السياحية"
+                        parent_city: 1
+                        price: 15
+                        code: "TIP"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ============================================================
+  # INTERNATIONAL SHIPMENTS
+  # ============================================================
+  /customer/international/address:
+    get:
+      tags: [International Shipments]
+      summary: List Inbound Warehouse Addresses
+      description: |
+        Fetch all international forwarding warehouse addresses assigned to your account.
+        These are the addresses your customers abroad use to ship items to Vanex warehouses
+        (e.g. Turkey, UAE). Once items arrive at the warehouse, they are forwarded into Libya.
+        Share these addresses with your customers so they can use them as their delivery destination
+        when shopping from international stores.
+      operationId: getInternationalAddresses
+      responses:
+        "200":
+          description: Addresses retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/address/{address_id}:
+    get:
+      tags: [International Shipments]
+      summary: Show Inbound Warehouse Address
+      description: |
+        Retrieve the full details of a single international forwarding warehouse address by its ID.
+        Use this to display or verify a specific warehouse address (e.g. the Turkey warehouse or UAE warehouse)
+        before sharing it with a customer.
+      operationId: getInternationalAddress
+      parameters:
+        - name: address_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 12
+      responses:
+        "200":
+          description: Address retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/packages:
+    get:
+      tags: [International Shipments]
+      summary: List International Packages
+      description: |
+        Retrieve a list of all international forwarding packages associated with your account.
+        These are items shipped to Vanex overseas warehouses that are pending or in transit to Libya.
+        Use this to monitor incoming international stock before binding them to a local delivery
+        via `POST /customer/package` with `international_package_code`.
+      operationId: getInternationalPackages
+      responses:
+        "200":
+          description: Packages retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/packages/{package_id}:
+    get:
+      tags: [International Shipments]
+      summary: Get International Package by ID
+      description: |
+        Retrieve the full details of a specific international forwarding package using its numeric ID.
+        Returns current status, origin warehouse, dimensions, weight, and associated tracking data.
+      operationId: getInternationalPackageById
+      parameters:
+        - name: package_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 9981
+      responses:
+        "200":
+          description: Package retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/packages/code/{package_code}:
+    get:
+      tags: [International Shipments]
+      summary: Get International Package by Tracking Code
+      description: |
+        Retrieve an international forwarding package using its human-readable tracking code
+        (e.g. `TR-1234567`). This is the same code used in `international_package_code` when
+        binding the package to a local delivery via `POST /customer/package`. Prefer this over
+        the ID-based endpoint when working with codes from shipping labels or customer communications.
+      operationId: getInternationalPackageByCode
+      parameters:
+        - name: package_code
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "TR-1234567"
+      responses:
+        "200":
+          description: Package retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/wallet/balance:
+    get:
+      tags: [International Shipments]
+      summary: Get Wallet Balance
+      description: |
+        Retrieve the current balance of your international shipping wallet.
+        The wallet is charged for international forwarding fees (shipping from overseas warehouses
+        into Libya). Use this to check available credit before dispatching international packages.
+      operationId: getInternationalWalletBalance
+      responses:
+        "200":
+          description: Balance retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/wallet/transactions:
+    get:
+      tags: [International Shipments]
+      summary: Get Wallet Transactions
+      description: |
+        Retrieve a paginated list of all international wallet transactions (credits and debits).
+        Filter by date range using `from_date` and `to_date`. Use this for reconciliation,
+        accounting, or displaying transaction history to your team.
+      operationId: getInternationalWalletTransactions
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            example: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            example: 15
+        - name: from_date
+          in: query
+          schema:
+            type: string
+            format: date
+            example: "2026-01-01"
+        - name: to_date
+          in: query
+          schema:
+            type: string
+            format: date
+            example: "2026-01-31"
+      responses:
+        "200":
+          description: Transactions retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/international/shipping-prices:
+    get:
+      tags: [International Shipments]
+      summary: Get Shipping Price List
+      description: |
+        Retrieve the full international shipping price list, broken down by origin country/warehouse
+        and weight tiers. Use this to calculate estimated forwarding costs before importing items,
+        or to display pricing information to your customers.
+      operationId: getInternationalShippingPrices
+      responses:
+        "200":
+          description: Shipping prices retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ============================================================
+  # SAFE STORAGE
+  # ============================================================
+  /safe-storage/products:
+    get:
+      tags: [Safe Storage]
+      summary: List Products
+      description: |
+        Retrieve all products registered in your Safe Storage catalog.
+        Use the optional `instock` query parameter to filter only items that currently have
+        available stock (qty > 0). This is useful before creating a shipment dispatch to
+        confirm which products are ready to fulfill.
+      operationId: getSafeStorageProducts
+      parameters:
+        - name: instock
+          in: query
+          description: Set to 1 to filter items with stock > 0
+          schema:
+            type: integer
+            enum: [0, 1]
+            example: 1
+      responses:
+        "200":
+          description: Products retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Safe Storage]
+      summary: Create / Update Product
+      description: |
+        Create a product profile in safe storage. To **update** an existing product,
+        pass the `product_id` query parameter with the same payload fields.
+      operationId: createSafeStorageProduct
+      parameters:
+        - name: product_id
+          in: query
+          required: false
+          description: Provide to update an existing product instead of creating one
+          schema:
+            type: integer
+            example: 5641
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name, product_code, storage_product_type_id, unit_price, color_id, storage_price_id, unit]
+              properties:
+                name:
+                  type: string
+                  description: Product name
+                  example: "صنف تجربة"
+                product_code:
+                  type: string
+                  description: Barcode / SKU code
+                  example: "SKU-001"
+                storage_product_type_id:
+                  type: integer
+                  description: Category ID (from GET /safe-storage/product-types)
+                  example: 1
+                unit_price:
+                  type: string
+                  description: Product unit price
+                  example: "10.00"
+                color_id:
+                  type: integer
+                  description: Color ID (from GET /safe-storage/colors)
+                  example: 1
+                storage_price_id:
+                  type: integer
+                  description: Care type ID (from GET /safe-storage/storage-prices)
+                  example: 7
+                unit:
+                  type: string
+                  description: Dimension unit (e.g. "cm", "m")
+                  example: "cm"
+                length:
+                  type: integer
+                  description: Defaults to 35
+                  example: 35
+                width:
+                  type: integer
+                  description: Defaults to 35
+                  example: 35
+                height:
+                  type: integer
+                  description: Defaults to 35
+                  example: 35
+                min_stock:
+                  type: integer
+                  description: Alert threshold when stock drops
+                  example: 5
+                box_qty:
+                  type: integer
+                  description: Box size capacity (default 1)
+                  example: 1
+                specs:
+                  type: string
+                  description: JSON stringified array of care specification IDs
+                  example: "[1, 2]"
+                image:
+                  type: string
+                  format: binary
+                  description: Product photo (optional)
+                notes:
+                  type: string
+                  description: Custom remarks (optional)
+      responses:
+        "200":
+          description: Product created/updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/products/{product_id}:
+    delete:
+      tags: [Safe Storage]
+      summary: Delete Product
+      description: |
+        Permanently remove a product from your Safe Storage catalog by its ID.
+        This does not affect physical stock already in the warehouse — coordinate with
+        Vanex operations before deleting a product that still has inventory.
+      operationId: deleteSafeStorageProduct
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5641
+      responses:
+        "200":
+          description: Product deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/orders:
+    get:
+      tags: [Safe Storage]
+      summary: List Inbound/Outbound Orders
+      description: |
+        Retrieve all warehouse inbound (entry) and outbound (exit) orders for your account.
+        Inbound orders (type_id=1) represent stock being shipped into the Vanex warehouse.
+        Outbound orders (type_id=2) represent stock being withdrawn from it.
+        Use this to track the status of pending warehouse movements.
+      operationId: getSafeStorageOrders
+      responses:
+        "200":
+          description: Orders retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/orders/store:
+    post:
+      tags: [Safe Storage]
+      summary: Create Warehouse Order (Inbound / Outbound)
+      description: |
+        Coordinate shipping products into the warehouse (Inbound/Entry) or withdrawing
+        them (Outbound/Exit).
+      operationId: createSafeStorageOrder
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type_id, products]
+              properties:
+                type_id:
+                  type: integer
+                  enum: [1, 2]
+                  description: |
+                    - 1: Inbound / Entry request (طلب إدخال منتجات للمخزن)
+                    - 2: Outbound / Exit request (طلب إخراج منتجات من المخزن)
+                  example: 1
+                products:
+                  type: string
+                  description: JSON string of selected product IDs and quantities
+                  example: '[{"id":5641,"qty":15}]'
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/orders/{order_id}:
+    delete:
+      tags: [Safe Storage]
+      summary: Cancel / Delete Order
+      description: |
+        Cancel and delete a pending warehouse inbound or outbound order by its ID.
+        Only orders that have not yet been processed by the warehouse can be cancelled.
+        Use `GET /safe-storage/orders` to find the order ID before cancelling.
+      operationId: deleteSafeStorageOrder
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1234
+      responses:
+        "200":
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/inventory:
+    get:
+      tags: [Safe Storage]
+      summary: Inventory List
+      description: Retrieve real-time stock balances across all warehouses.
+      operationId: getSafeStorageInventory
+      responses:
+        "200":
+          description: Inventory retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+              example:
+                status_code: 200
+                data:
+                  data:
+                    - store_id: 99999
+                      product: 5641
+                      qty: 102
+                      reserved_qty: 0
+                      reserved_with_status_1: 99
+                      storage_product:
+                        id: 5641
+                        name: "صنف تجربة"
+                        product_code: "SKU-001"
+                        unit_price: "10.00"
+                        sku: "999995641"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/product-types:
+    get:
+      tags: [Safe Storage]
+      summary: List Product Categories
+      description: "Lookup of product categories (e.g. Household id=1, General id=12)."
+      operationId: getSafeStorageProductTypes
+      responses:
+        "200":
+          description: Categories retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/colors:
+    get:
+      tags: [Safe Storage]
+      summary: List Product Colors
+      description: "Lookup of product colors (e.g. White id=1, Black id=2)."
+      operationId: getSafeStorageColors
+      responses:
+        "200":
+          description: Colors retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/storage-specs:
+    get:
+      tags: [Safe Storage]
+      summary: List Care Specifications
+      description: "Lookup of care specifications (e.g. Fragile id=1, Perishable id=2)."
+      operationId: getSafeStorageSpecs
+      responses:
+        "200":
+          description: Specifications retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /safe-storage/storage-prices:
+    get:
+      tags: [Safe Storage]
+      summary: List Fulfillment Care Tiers
+      description: "Lookup of fulfillment care tiers (e.g. Standard Care id=7, Special Care id=8)."
+      operationId: getSafeStorageStoragePrices
+      responses:
+        "200":
+          description: Care tiers retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ============================================================
+  # PICKUPS (COLLECTS)
+  # ============================================================
+  /customer/collects:
+    post:
+      tags: [Pickups]
+      summary: Book a Pickup Driver
+      description: |
+        Request a Vanex courier driver to pick up packages from the store.
+
+        **Important:** the `services` field must be sent as an **object** of integer flags
+        (`0` or `1`). Sending it as a flat array of strings (e.g. `["ready", "sett"]`) is
+        invalid and triggers a 422 error: `"services": ["يجب اختيار خدمة واحدة على الأقل."]`.
+      operationId: createCollect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, num_pkg, address, services]
+              properties:
+                phone:
+                  type: string
+                  example: "0912121020"
+                phone_2:
+                  type: string
+                  example: "0920000000"
+                num_pkg:
+                  type: integer
+                  example: 3
+                address:
+                  type: string
+                  example: "Airport Road, Tripoli"
+                notes:
+                  type: string
+                  example: "Pick up after 4 PM"
+                services:
+                  type: object
+                  description: At least one service flag must be enabled
+                  properties:
+                    sett:
+                      type: integer
+                      enum: [0, 1]
+                      description: Request financial settlement (طلب تسوية مالية)
+                      example: 1
+                    returns_request:
+                      type: integer
+                      enum: [0, 1]
+                      description: Request customer returns (طلب المسترد)
+                      example: 0
+                    ready:
+                      type: integer
+                      enum: [0, 1]
+                      description: Shipments ready for collection (الشحنات الجاهزة للتسليم)
+                      example: 1
+                    packaging:
+                      type: integer
+                      enum: [0, 1]
+                      description: Re-packaging request
+                      example: 0
+                    has_products:
+                      type: integer
+                      enum: [0, 1]
+                      description: Warehouse inbound entry request
+                      example: 0
+            example:
+              phone: "0912121020"
+              phone_2: "0920000000"
+              num_pkg: 3
+              address: "Airport Road, Tripoli"
+              notes: "Pick up after 4 PM"
+              services:
+                sett: 1
+                returns_request: 0
+                ready: 1
+                packaging: 0
+                has_products: 0
+      responses:
+        "201":
+          description: Pickup request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+              example:
+                status_code: 422
+                errors:
+                  services: ["يجب اختيار خدمة واحدة على الأقل."]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/collects/status:
+    get:
+      tags: [Pickups]
+      summary: List Previous Pickups
+      description: |
+        Retrieve a list of your previous courier pickup requests, filtered by status.
+        Use `status=1` for pending pickups, `status=2` for completed, and `status=3` for cancelled.
+        Use this to monitor whether a driver has been dispatched or to display pickup history in your dashboard.
+      operationId: getCollects
+      parameters:
+        - name: status
+          in: query
+          description: "1 = pending, 2 = completed, 3 = cancelled"
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+            example: 1
+      responses:
+        "200":
+          description: Pickups retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /customer/collects/{collect_id}:
+    delete:
+      tags: [Pickups]
+      summary: Cancel Pickup Request
+      description: |
+        Cancel a previously submitted pickup request by its ID.
+        Only pending pickups (status=1) that have not yet been assigned to a driver can be cancelled.
+        Use `GET /customer/collects/status` with `status=1` to find the collect ID.
+      operationId: deleteCollect
+      parameters:
+        - name: collect_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 5521
+      responses:
+        "200":
+          description: Pickup cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: HTTP Bearer token obtained from POST /authenticate
+
+  parameters:
+    WaybillCode:
+      name: waybill_code
+      in: path
+      required: true
+      description: Package waybill code
+      schema:
+        type: string
+        example: "H-99999-TIP-5885703"
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid access token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiResponse"
+          example:
+            status_code: 401
+            message: "Unauthenticated."
+            errors: true
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiResponse"
+          example:
+            status_code: 404
+            message: "غير موجود"
+            errors: true
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiResponse"
+          example:
+            status_code: 422
+            message: "خطأ في البيانات المدخلة"
+            errors:
+              field: ["هذا الحقل مطلوب"]
+
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        status_code:
+          type: integer
+          example: 200
+        message:
+          type: string
+          example: "نجحت العملية"
+        data:
+          nullable: true
+        errors:
+          nullable: true
+
+    City:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "طرابلس"
+        price:
+          type: number
+          description: Base shipping price for this city (LYD)
+          example: 15
+        branch:
+          type: integer
+          example: 1
+        code:
+          type: string
+          example: "TIP"
+        locations:
+          type: array
+          description: Sub-cities / neighborhoods
+          items:
+            $ref: "#/components/schemas/SubCity"
+
+    SubCity:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 70
+        name:
+          type: string
+          example: "السياحية"
+        parent_city:
+          type: integer
+          example: 1
+        price:
+          type: number
+          description: Shipping price for this sub-city (LYD)
+          example: 15
+        code:
+          type: string
+          example: "TIP"
+
+    CreatePackageRequest:
+      type: object
+      required:
+        - reciever
+        - phone
+        - city
+        - address
+        - packageDetailsType
+        - qty
+        - price
+        - description
+        - leangh
+        - width
+        - height
+        - payment_methode
+        - paid_by
+        - commission_by
+        - extra_size_by
+        - breakable
+        - insurance
+        - products
+      properties:
+        reciever:
+          type: string
+          description: Full name of the package recipient
+          example: "John Doe"
+        phone:
+          type: string
+          description: Recipient's primary phone number
+          example: "0912345678"
+        phone_b:
+          type: string
+          description: Recipient's backup contact phone number
+          example: "0921234567"
+        city:
+          type: integer
+          description: Destination City ID (from GET /city/all)
+          example: 42
+        address_child:
+          type: integer
+          description: Destination Region/Sub-City ID
+          example: 1139
+        address:
+          type: string
+          description: Detailed shipping address for courier routing
+          example: "Airport Road, Tripoli"
+        packageDetailsType:
+          type: integer
+          enum: [1, 2]
+          description: "1 = Custom/Normal, 2 = Safe Storage items"
+          example: 1
+        qty:
+          type: integer
+          description: Total count of items inside the shipment
+          example: 2
+        price:
+          type: number
+          format: float
+          description: Value of package contents
+          example: 120.00
+        total_amount:
+          type: number
+          format: float
+          description: Cash On Delivery (COD) value to collect from recipient
+          example: 120.00
+        description:
+          type: string
+          description: Description of the package contents
+          example: "2x Blue Shirts"
+        sticker_notes:
+          type: string
+          description: Custom memo printed on the waybill/sticker (max 35 chars)
+          example: "Call before delivery"
+        leangh:
+          type: string
+          description: "Package length in cm (spelling quirk: leangh). Default \"35\""
+          example: "35"
+        width:
+          type: string
+          description: Package width in cm. Default "35"
+          example: "35"
+        height:
+          type: string
+          description: Package height in cm. Default "35"
+          example: "35"
+        payment_methode:
+          type: string
+          description: Always set to "cash" (online payment controlled via is_online_payable)
+          example: "cash"
+        paid_by:
+          type: string
+          enum: [customer, market]
+          description: Who pays basic shipping cost
+          example: "customer"
+        commission_by:
+          type: string
+          enum: [customer, market]
+          description: Who pays the cash collection fee
+          example: "customer"
+        extra_size_by:
+          type: string
+          enum: [customer, market]
+          description: Who pays oversized package charges
+          example: "customer"
+        is_online_payable:
+          type: integer
+          enum: [0, 1]
+          description: Enable/disable online payment option for the customer
+          example: 0
+        online_payment_by:
+          type: string
+          enum: [customer, market]
+          description: Who pays the online transaction fee
+          example: "customer"
+        inspection_allowed:
+          type: integer
+          enum: [0, 1]
+          description: Allow customer to inspect contents before paying
+          example: 1
+        measuring_is_allowed:
+          type: integer
+          enum: [0, 1]
+          description: Allow customer to try-on / measure the items
+          example: 0
+        heat_intolerance:
+          type: integer
+          enum: [0, 1]
+          description: Mark if contents are sensitive to heat
+          example: 0
+        casing:
+          type: integer
+          enum: [0, 1]
+          description: Packaging request type (0 = none, 1 = active)
+          example: 0
+        partial_delivery:
+          type: integer
+          enum: [0, 1]
+          description: Allow partial delivery/returns of package items
+          example: 0
+        breakable:
+          type: boolean
+          description: Mark package as fragile
+          example: false
+        insurance:
+          type: boolean
+          description: Request package insurance
+          example: false
+        international_package_code:
+          type: string
+          description: When binding an arrived international forwarding package to local delivery
+          example: "TR-1234567"
+        products:
+          description: |
+            Empty array `[]` for custom shipments (packageDetailsType=1).
+            For Safe Storage dispatch (packageDetailsType=2), a JSON-encoded array string,
+            e.g. `'[{"id":5641,"qty":3,"unit_price":"10.00"}]'`.
+          oneOf:
+            - type: array
+              items: {}
+            - type: string
+          example: []
